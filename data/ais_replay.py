@@ -46,6 +46,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from port_config import (
     PORT_LON, PORT_LAT, ANCHORAGE_RADIUS_KM,
     haversine_km, destination_point, point_in_anchorage,
+    sea_bearing, course_from_sea,
 )
 
 SEED = 42
@@ -164,7 +165,7 @@ def build_expected_track(eta: datetime) -> list:
     For Expected calls (no ata): track ending at NOW, 20-60 km from port,
     all points outside anchorage, nav_status=0.
     """
-    bearing_to_port = rng.uniform(0, 360)
+    bearing_to_port = course_from_sea(rng)          # approach from the sea side only
     dist_from_port = rng.uniform(20, 60)
     # End point of track (closest to port, still outside)
     end_lat, end_lon = destination_point(PORT_LAT, PORT_LON,
@@ -270,7 +271,6 @@ def main():
     # ── Build tracks ──────────────────────────────────────────────────────────
     all_docs = []
     expected_count = arrived_count = 0
-    berth_load_bearings = [45, 90, 135, 180, 225, 270, 315, 0]  # varied inbound bearings
 
     for imo, calls in vessel_calls.items():
         mmsi = vessels.get(imo)
@@ -282,15 +282,14 @@ def main():
             col.delete_many({"mmsi": mmsi})
 
         # Assign anchor point strictly inside (max 2km from centre = well within 5km)
-        anc_bear = rng.uniform(0, 360)
-        anc_dist = rng.uniform(0, 2.0)  # hard cap at 2km to stay clear of boundary
+        anc_bear = sea_bearing(rng)             # anchor on the seaward side of the port
+        anc_dist = rng.uniform(0.8, 2.0)  # hard cap at 2km to stay clear of boundary
         anc_lat, anc_lon = destination_point(PORT_LAT, PORT_LON, anc_bear, anc_dist)
         # Defensive: if still somehow outside, use port centre
         if not point_in_anchorage(anc_lon, anc_lat):
             anc_lat, anc_lon = PORT_LAT, PORT_LON
 
-        inbound_bearing = rng.choice(berth_load_bearings) + rng.uniform(-10, 10)
-        inbound_bearing %= 360
+        inbound_bearing = course_from_sea(rng)  # arrive from the Bay of Bengal, not over land
 
         vessel_docs = []
         for c in calls:

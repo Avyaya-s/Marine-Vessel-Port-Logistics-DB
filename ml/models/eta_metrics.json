@@ -20,10 +20,10 @@
   "type_General Cargo",
   "type_RoRo"
  ],
- "trained_at": "2026-11-29T17:27:36+00:00",
+ "trained_at": "2026-11-29T17:37:22+00:00",
  "train_samples": 15408,
  "train_calls": 214,
- "max_training_distance_km": 249.42562246956294,
+ "max_training_distance_km": 253.30836865375966,
  "test_results": [
   {
    "method": "Agent ETA",
@@ -34,31 +34,31 @@
   },
   {
    "method": "Physics (distance / speed)",
-   "MAE (h)": 2.14,
-   "MAE (min)": 128.25,
-   "90th pct error (h)": 3.94,
-   "within 30 min (%)": 22.87
+   "MAE (h)": 2.07,
+   "MAE (min)": 123.98,
+   "90th pct error (h)": 3.8,
+   "within 30 min (%)": 23.42
   },
   {
    "method": "Linear Regression",
-   "MAE (h)": 0.33,
-   "MAE (min)": 19.85,
-   "90th pct error (h)": 0.7,
-   "within 30 min (%)": 78.04
+   "MAE (h)": 0.32,
+   "MAE (min)": 19.15,
+   "90th pct error (h)": 0.64,
+   "within 30 min (%)": 79.46
   },
   {
    "method": "Random Forest",
-   "MAE (h)": 0.15,
-   "MAE (min)": 8.9,
-   "90th pct error (h)": 0.33,
-   "within 30 min (%)": 97.9
+   "MAE (h)": 0.16,
+   "MAE (min)": 9.48,
+   "90th pct error (h)": 0.36,
+   "within 30 min (%)": 97.74
   },
   {
    "method": "XGBoost",
    "MAE (h)": 0.19,
    "MAE (min)": 11.41,
-   "90th pct error (h)": 0.42,
-   "within 30 min (%)": 95.06
+   "90th pct error (h)": 0.43,
+   "within 30 min (%)": 95.19
   }
  ]
 }

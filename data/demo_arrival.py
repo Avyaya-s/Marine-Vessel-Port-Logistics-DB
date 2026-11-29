@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from port_config import (
     PORT_LAT, PORT_LON, ANCHORAGE_POLYGON,
     destination_point, point_in_anchorage,
+    sea_bearing, course_from_sea,
 )
 
 SEED = 42
@@ -47,10 +48,10 @@ def build_pings(mmsi: str, now_utc: datetime) -> list[dict]:
     rng = random.Random(SEED)
 
     # Inbound bearing: pick one that keeps pings outside until near end
-    inbound_bearing = rng.uniform(0, 360)
-    # Destination anchor point: near port centre but strictly inside
+    inbound_bearing = course_from_sea(rng)       # approach from the sea side only
+    # Destination anchor point: seaward side of the port, strictly inside
     anc_lat, anc_lon = destination_point(PORT_LAT, PORT_LON,
-                                          rng.uniform(0, 360), rng.uniform(0, 2.0))
+                                          sea_bearing(rng), rng.uniform(0.8, 2.0))
     if not point_in_anchorage(anc_lon, anc_lat):
         anc_lat, anc_lon = PORT_LAT, PORT_LON
 
