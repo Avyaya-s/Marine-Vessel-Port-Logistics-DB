@@ -24,6 +24,37 @@ Notation: `A → B` means "the value of A determines the value of B". Keys are *
 
 ---
 
+## 1a. How the schema was derived (UNF → 1NF → 2NF → 3NF/BCNF)
+
+Starting point: everything about one ship visit written as a single record, with nested repeating groups `{ }`:
+
+```
+PORT_CALL_RECORD ( call_id, imo_number, mmsi, vessel_name, flag, vessel_type, loa, draft,
+  agent_id, agent_name, agent_iec, berth_number, max_loa, max_draft, berth_cargo_type,
+  berth_start, berth_end, eta, predicted_eta, ata, atb, atd, call_status,
+  { manifest_no, manifest_type, manifest_date,
+    { shipment_no, shipper_id, shipper_name, shipper_iec, consignee_id, consignee_name,
+      consignee_iec, cargo_description, origin_port, hs_code, cargo_quantity, gross_weight,
+      filing_no, filing_type, filing_date, declared_value, duty_amount, filing_status, risk_score,
+      { container_no, iso_type, size, seal_no, container_status },
+      { inspection_no, inspection_date, officer_name, result, remarks } } } )
+```
+
+Anomalies of that design: a berth or vessel cannot be recorded before a visit (insertion), a vessel's name is repeated in every visit (update), deleting an importer's only visit loses the importer (deletion).
+
+| Step | What is removed | Result |
+|---|---|---|
+| **1NF** | repeating groups: each group becomes a relation with its parent's key | R1 CALL, R2 MANIFEST, R3 SHIPMENT, R4 SHIPMENT_CONTAINER (shipment_no, container_no, ...), R5 INSPECTION (filing_no, inspection_no, ...) |
+| **2NF** | partial dependency `container_no → iso_type, size` in R4 | CONTAINER split out of R4 (R5's attributes need its whole key) |
+| **3NF** | transitive dependencies through `imo_number`, `agent_id`, `berth_number` (R1) and `shipper_id` / `consignee_id` (R3) | VESSEL, BERTH, COMPANY (one relation for all three roles), PORT_CALL; CUSTOMS_FILING split from R3 (filing_no is a candidate key there, so this split is for optionality: a shipment exists before it is filed) |
+| **BCNF** | nothing left: every extra determinant (mmsi, iec_code, (call_id, manifest_type), shipment_no in CUSTOMS_FILING) is a candidate key | 10 relations |
+
+Every split is lossless (the common attribute is the key of one side) and dependency preserving, and is enforced by a FOREIGN KEY.
+
+![Decomposition diagram](normalization_decomposition.png)
+
+---
+
 ## 2. First normal form
 
 All 10 relations are in 1NF:
@@ -219,12 +250,12 @@ Why a trigger here but a generated column for `size`? A generated column can onl
 | 1 | VESSEL | BCNF | two candidate keys (IMO, MMSI) |
 | 2 | COMPANY | BCNF | |
 | 3 | BERTH | BCNF | |
-| 4 | PORT_CALL | 2NF (deliberate) | `call_status` derived from `ata`/`atb`/`atd`, kept in sync by a trigger |
+| 4 | PORT_CALL | BCNF on stored attributes ✱ | `call_status` derived from `ata`/`atb`/`atd`, kept in sync by a trigger |
 | 5 | SHIPPING_MANIFEST | BCNF | two candidate keys |
 | 6 | SHIPMENT | BCNF | |
-| 7 | CONTAINER | 2NF (deliberate) | `size` generated from `iso_type`, cannot be set by hand |
+| 7 | CONTAINER | BCNF on stored attributes ✱ | `size` generated from `iso_type`, cannot be set by hand |
 | 8 | SHIPMENT_CONTAINER | BCNF | M:N junction |
 | 9 | CUSTOMS_FILING | BCNF | 1:1 with SHIPMENT |
 | 10 | INSPECTION | BCNF | weak entity |
 
-Eight of ten relations are in BCNF. The other two each keep one derived column by design, and in both cases the database (a generated column, a trigger) guarantees the value is always correct.
+All ten relations are in BCNF with respect to their independently stored attributes. Two of them (✱) also carry one **derived attribute** each. Counting those columns, the dependencies `iso_type → size` and `ata, atb, atd → call_status` are formally transitive (so strictly 2NF); this is controlled redundancy, because the database itself (a generated column, a trigger) computes or enforces the value, so it can never disagree with its source. The strict alternative (an ISO_TYPE table; `call_status` in a view) is in section 4.
