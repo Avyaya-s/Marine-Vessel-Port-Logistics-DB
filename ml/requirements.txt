@@ -1,0 +1,13 @@
+# ML environment (separate from the backend):  python -m venv ml\.venv
+#   ml\.venv\Scripts\python -m pip install -r ml\requirements.txt
+pandas>=2.2
+numpy>=2.0
+scikit-learn>=1.5
+xgboost>=2.1
+joblib>=1.4
+matplotlib>=3.9
+psycopg[binary]>=3.2
+pymongo>=4.9
+python-dotenv>=1.0
+ipykernel>=6.29
+nbconvert>=7.16

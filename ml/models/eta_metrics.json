@@ -1,0 +1,64 @@
+{
+ "model": "Random Forest",
+ "features": [
+  "dist_edge_km",
+  "speed_kn",
+  "speed_avg_1h",
+  "speed_change_1h",
+  "heading_off_deg",
+  "loa",
+  "draft",
+  "wind_speed",
+  "wave_height",
+  "ships_waiting",
+  "ships_berthed",
+  "hour_sin",
+  "hour_cos",
+  "type_Container",
+  "type_Bulk",
+  "type_Tanker",
+  "type_General Cargo",
+  "type_RoRo"
+ ],
+ "trained_at": "2026-11-29T17:27:36+00:00",
+ "train_samples": 15408,
+ "train_calls": 214,
+ "max_training_distance_km": 249.42562246956294,
+ "test_results": [
+  {
+   "method": "Agent ETA",
+   "MAE (h)": 2.07,
+   "MAE (min)": 124.43,
+   "90th pct error (h)": 4.0,
+   "within 30 min (%)": 13.95
+  },
+  {
+   "method": "Physics (distance / speed)",
+   "MAE (h)": 2.14,
+   "MAE (min)": 128.25,
+   "90th pct error (h)": 3.94,
+   "within 30 min (%)": 22.87
+  },
+  {
+   "method": "Linear Regression",
+   "MAE (h)": 0.33,
+   "MAE (min)": 19.85,
+   "90th pct error (h)": 0.7,
+   "within 30 min (%)": 78.04
+  },
+  {
+   "method": "Random Forest",
+   "MAE (h)": 0.15,
+   "MAE (min)": 8.9,
+   "90th pct error (h)": 0.33,
+   "within 30 min (%)": 97.9
+  },
+  {
+   "method": "XGBoost",
+   "MAE (h)": 0.19,
+   "MAE (min)": 11.41,
+   "90th pct error (h)": 0.42,
+   "within 30 min (%)": 95.06
+  }
+ ]
+}
