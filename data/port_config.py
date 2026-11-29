@@ -10,6 +10,21 @@ PORT_LAT = 13.0836
 ZONE = "chennai"
 ANCHORAGE_RADIUS_KM = 5.0
 
+# Chennai faces east onto the Bay of Bengal: only bearings in this range, measured
+# FROM the port, point out to sea.  Ships must approach from, and anchor on, this
+# side, otherwise simulated positions end up inland.
+SEA_SECTOR = (30.0, 150.0)
+
+
+def sea_bearing(rng) -> float:
+    """Random bearing from the port that points out to sea."""
+    return rng.uniform(*SEA_SECTOR)
+
+
+def course_from_sea(rng) -> float:
+    """Random course of a ship sailing in from the sea towards the port."""
+    return (sea_bearing(rng) + 180.0) % 360
+
 
 # ── Geodetic helpers ─────────────────────────────────────────────────────────
 

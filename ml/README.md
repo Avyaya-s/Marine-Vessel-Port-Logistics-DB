@@ -37,9 +37,9 @@ The notebook trains the models and saves the best one to `models/eta_model.jobli
 | Method | Mean abs. error | Within 30 min |
 |---|---|---|
 | Agent ETA | 2.07 h | 14 % |
-| Distance ÷ speed | 2.14 h | 23 % |
-| Linear Regression | 0.33 h | 78 % |
-| **Random Forest (used)** | **0.15 h (9 min)** | **98 %** |
+| Distance ÷ speed | 2.07 h | 23 % |
+| Linear Regression | 0.32 h | 79 % |
+| **Random Forest (used)** | **0.16 h (9 min)** | **98 %** |
 | XGBoost | 0.19 h | 95 % |
 
 Distance and speed carry almost all of the signal; weather and congestion have near-zero importance because the AIS **simulator** does not slow ships down in bad weather. On real AIS data the error would be larger; see the Findings section of the notebook.
