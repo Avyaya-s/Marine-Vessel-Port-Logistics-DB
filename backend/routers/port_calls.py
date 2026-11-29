@@ -1,7 +1,12 @@
-from fastapi import APIRouter, Depends
+from datetime import datetime, timezone
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 from auth import ANY, require
-from db import fetch_all, fetch_one
+from db import fetch_all, fetch_one, pool
+from services.geofence import mark_arrived
 
 router = APIRouter(prefix="/api/port-calls", tags=["port calls"])
 
@@ -50,3 +55,45 @@ def allocate_berth(call_id: int, user: dict = Depends(require("admin", "operatio
     row = fetch_one("CALL allocate_berth(%s)", (call_id,))
     return {"call_id": call_id, "berth": row["o_berth"],
             "berth_start": row["o_start"], "berth_end": row["o_end"]}
+
+
+class _ArrivalBody(BaseModel):
+    ata: Optional[datetime] = None
+
+
+@router.post("/{call_id}/set-arrived")
+def set_arrived(
+    call_id: int,
+    body: _ArrivalBody = _ArrivalBody(),
+    user: dict = Depends(require("admin", "operations")),
+):
+    """Manually mark a port call as arrived (port staff only).
+
+    Optional JSON body: {"ata": "2026-06-01T08:00:00Z"}  — defaults to now UTC.
+    Returns 404 if call_id unknown, 409 if already has ata or not Expected.
+    """
+    ata = body.ata if body.ata is not None else datetime.now(timezone.utc)
+    # Ensure tz-aware UTC
+    if ata.tzinfo is None:
+        ata = ata.replace(tzinfo=timezone.utc)
+    else:
+        ata = ata.astimezone(timezone.utc)
+
+    # Check the call exists
+    exists = fetch_all(
+        "SELECT call_id FROM port_call WHERE call_id = %s", (call_id,)
+    )
+    if not exists:
+        raise HTTPException(404, f"Port call {call_id} not found.")
+
+    with pool.connection() as conn:
+        ok = mark_arrived(conn, call_id, ata, source="manual")
+
+    if not ok:
+        raise HTTPException(409, "Port call already has an ata or is not in Expected status.")
+
+    # Re-read call_status (set by trigger)
+    row = fetch_all(
+        "SELECT call_status FROM port_call WHERE call_id = %s", (call_id,)
+    )[0]
+    return {"call_id": call_id, "ata": ata, "call_status": row["call_status"]}
