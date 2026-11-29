@@ -5,6 +5,8 @@ Run (from the backend folder, with the virtual environment active):
 Interactive API docs: http://127.0.0.1:8000/docs
 """
 
+import asyncio
+import logging
 import threading
 from contextlib import asynccontextmanager
 
@@ -13,15 +15,30 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from db import close_pools, fetch_all, pool
 from routers import ask, auth, berths, customs, documents, home, map, port_calls
-from services import nl_query
+from services import geofence, nl_query
+
+log = logging.getLogger("geofence")
+
+_geofence_task: asyncio.Task | None = None
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    global _geofence_task
     pool.open()      # open DB connections when the server starts
     # load the LLM into GPU memory in the background so the first question is fast
     threading.Thread(target=nl_query.warm_up, daemon=True).start()
+    # start geofence arrival-detection loop
+    _geofence_task = asyncio.create_task(geofence.run_loop())
+    log.info("Geofence task started (interval=%ss).", geofence.GEOFENCE_INTERVAL_SEC)
     yield
+    # shutdown
+    if _geofence_task and not _geofence_task.done():
+        _geofence_task.cancel()
+        try:
+            await _geofence_task
+        except asyncio.CancelledError:
+            pass
     close_pools()    # and close them when it stops
 
 
