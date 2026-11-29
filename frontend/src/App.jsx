@@ -3,11 +3,11 @@ import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { ROLE_LABEL, useAuth } from './auth.jsx'
 import AgentHome from './pages/AgentHome.jsx'
 import Ask from './pages/Ask.jsx'
-import ComingSoon from './pages/ComingSoon.jsx'
 import Customs from './pages/Customs.jsx'
 import CustomsHome from './pages/CustomsHome.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Landing from './pages/Landing.jsx'
+import LiveMap from './pages/LiveMap.jsx'
 import Login from './pages/Login.jsx'
 import OpsHome from './pages/OpsHome.jsx'
 import PortCalls from './pages/PortCalls.jsx'
@@ -27,8 +27,8 @@ const NAV = [
     { to: '/ask',    label: 'Ask the Database', icon: <IconAsk /> },
     { to: '/upload', label: 'Upload B/L',       icon: <IconUpload /> },
   ]},
-  { group: 'Coming soon', items: [
-    { to: '/map',    label: 'Live Map', icon: <IconRadar />, soon: true },
+  { group: 'Live traffic', items: [
+    { to: '/map',    label: 'Live Map', icon: <IconRadar /> },
   ]},
 ]
 const TITLES = Object.fromEntries(NAV.flatMap((g) => g.items.map((i) => [i.to, i.label])))
@@ -52,7 +52,7 @@ const PAGE_INFO = {
   '/customs':    { source: 'v_pending_customs', desc: 'Filings not yet cleared, riskiest first. Clearing is one all-or-nothing transaction.' },
   '/ask':        { source: 'role nl_assistant · read-only', desc: 'Ask in plain English. A local model writes the SQL, and it runs read-only.' },
   '/upload':     { source: 'shipment · container', desc: 'Read a Bill of Lading PDF, check the extracted fields, then save it in one transaction.' },
-  '/map':        { source: 'MongoDB ship_location', desc: 'Live AIS positions, joined to vessels by MMSI.' },
+  '/map':        { source: 'MongoDB ship_location ⋈ vessel (by MMSI)', desc: 'Where every ship with an open port call is: its latest AIS position, with the anchorage geofence.' },
 }
 
 // light by default; the choice is remembered in this browser only
@@ -186,12 +186,7 @@ function Shell({ theme, toggleTheme }) {
               <Route path="/dashboard" element={HOME[user.role].page} />
               <Route path="/port-calls" element={<PortCalls />} />
               <Route path="/customs" element={<Guard path="/customs"><Customs /></Guard>} />
-              <Route path="/map" element={
-                <ComingSoon title="Live vessel map" phase="Phase 3-4 · MongoDB">
-                  Latest AIS position of every ship on a Leaflet map, from the MongoDB ship_location
-                  time-series collection, joined with vessel names from PostgreSQL by MMSI. Arrival at the
-                  anchorage (a $geoWithin geofence) will set the port call's ATA automatically.
-                </ComingSoon>} />
+              <Route path="/map" element={<LiveMap />} />
               <Route path="/upload" element={<Guard path="/upload"><Upload /></Guard>} />
               <Route path="/ask" element={<Guard path="/ask"><Ask /></Guard>} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />

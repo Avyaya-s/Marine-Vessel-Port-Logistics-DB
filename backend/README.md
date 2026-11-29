@@ -14,6 +14,8 @@ copy .env.example .env
 
 Open `.env` and replace `YOUR_PASSWORD` with your postgres password, and `NL_PASSWORD` with the `nl_assistant` password (needed only for the Ask page). `.env` is git-ignored, so the passwords never reach GitHub.
 
+The Live Map needs **MongoDB** running with the AIS data loaded (see `data/` scripts: `mongo_setup.py`, `ais_replay.py`, `weather_fetch.py`). If MongoDB is down, the map endpoints return **503** and the rest of the app keeps working.
+
 The Ask and Upload pages also need **Ollama** running with `qwen2.5:7b` and `nomic-embed-text` (`ollama pull qwen2.5:7b`, `ollama pull nomic-embed-text`).
 
 ## Login accounts
@@ -71,6 +73,8 @@ Set `JWT_SECRET` in `.env` (see `.env.example`) so logins survive a restart.
 | POST | `/api/documents/confirm` | insert the reviewed shipment (one transaction) | `company`, `shipment`, `container`, `shipment_container` |
 | GET | `/api/documents/hs-suggest?q=` | HS code suggestions for a description | `data/hs_codes.csv` |
 | GET | `/api/documents/samples` | list / download the sample B/L PDFs | `data/sample_docs/` |
+| GET | `/api/map/vessels` | ships with an open port call + their latest AIS position, and the anchorage polygon (agents: own ships only) | `port_call ⋈ vessel ⋈ company` (PostgreSQL) + `ship_location` (MongoDB), joined by MMSI |
+| GET | `/api/map/track/{mmsi}?hours=24` | one ship's recent AIS track | `ship_location` (MongoDB) |
 
 Every endpoint except `/api/health` and `/api/auth/login` needs `Authorization: Bearer <token>`. No token or an expired/forged one gives **401**; a role that may not use the endpoint gives **403**.
 
@@ -84,7 +88,8 @@ When the database rejects a change (trigger, CHECK, or procedure error), the API
 | `auth.py` | password hashing (bcrypt), JWT tokens, `require(role...)` checks |
 | `manage_users.py` | create login accounts in `users.json` |
 | `db.py` | connection pool, `fetch_all` / `fetch_one`, DB error → HTTP 400 |
-| `routers/port_calls.py`, `berths.py`, `customs.py`, `ask.py` | the endpoints |
+| `routers/port_calls.py`, `berths.py`, `customs.py`, `ask.py`, `map.py` | the endpoints (`map.py` is the SQL–NoSQL join for the live map) |
+| `mongo.py` | MongoDB client (`MONGO_URL`, default `mongodb://localhost:27017`; database `port_logistics_live`) |
 | `services/llm.py` | Ollama calls shared by the NLP features (chat with JSON schema, embeddings) |
 | `services/nl_query.py` | NL assistant: prompt, SQL safety check, read-only execution |
 | `services/documents.py` | B/L upload: PDF text, LLM + regex extraction, checks, transactional insert |

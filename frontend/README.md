@@ -27,7 +27,7 @@ The app starts at a login page (demo accounts listed on it; see `backend/README.
 | Customs | uncleared filings, riskiest first; **Clear** with a duty amount | `v_pending_customs`, `clear_customs()` |
 | Ask the Database | plain-English question -> generated SQL + results | `/api/ask` (local LLM, read-only `nl_assistant`) |
 | Upload B/L | upload a Bill of Lading PDF, review the extracted fields and HS suggestion, confirm to insert. `/upload?sample=<file>` runs a sample directly (demo link) | `/api/documents/*` |
-| Live Map | placeholder for Phases 3-4 (MongoDB) | |
+| Live Map | Leaflet map of every ship with an open port call at its latest AIS position, coloured by status, with the anchorage geofence; click a ship for details and its last 24 h track. Agents see only their own ships | `/api/map/*` (MongoDB `ship_location` + PostgreSQL, joined by MMSI) |
 
 Every page has a one-line description under its title and a dashed tag naming the view or table it reads (for example `v_berth_queue`).
 
@@ -43,6 +43,7 @@ When the database rejects an action (trigger, CHECK or procedure error), the pag
 | `src/pages/Landing.jsx` | public About page shown before login, with the port plan drawing |
 | `src/pages/Login.jsx` | login page |
 | `src/icons.jsx` | brand mark and line icons (inline SVG) |
+| `src/pages/LiveMap.jsx` | live map (Leaflet + react-leaflet). Base map: OpenStreetMap tiles, needs internet; ships and geofence still draw without it |
 | `src/useFetch.js` | load data when a page opens, `reload()` after a change |
 | `src/format.js` | times in IST, durations, INR amounts |
 | `src/components.jsx` | status and risk badges, notices, sections |
