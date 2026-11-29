@@ -1,0 +1,14 @@
+﻿..\venv\Scripts\python.exe : INFO:     Started server process [15644]
+At line:1 char:369
++ ... L_SEC="10"; ..\venv\Scripts\python.exe -m uvicorn main:app --host 127 ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (INFO:     Started server process [15644]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+INFO:     Waiting for application startup.
+INFO: geofence: Geofence task started (interval=10s).
+INFO: geofence: Geofence loop started (interval=10s).
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8765 (Press CTRL+C to quit)
+INFO: geofence: ARRIVAL call_id=1120 ata=2026-11-29 16:58:51.645000+00:00 source=geofence
+INFO: geofence: Geofence: 1 arrival(s) detected this cycle.
