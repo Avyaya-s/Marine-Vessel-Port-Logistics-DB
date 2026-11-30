@@ -23,7 +23,7 @@ The app starts at a login page (demo accounts listed on it; see `backend/README.
 |---|---|---|
 | About (`/`, public) | what the system is: the life of a port call, the four stakeholders and their views, what is built and what is in progress | none (static) |
 | Home (per role) | **admin**: Port Overview (calls per status, berth schedule, waiting times, risk). **operations**: Berth Planning (queue + Gantt). **customs**: Customs Workbench (inbox + filing detail + record inspection / clear). **agent**: My Vessels (progress tracker per ship). See `docs/stakeholder_views.md` | `v_berth_queue`, `v_customs_workload`, `v_agent_calls`, ... |
-| Port Calls | every visit; **Allocate berth** button for calls with no berth | `allocate_berth()` |
+| Port Calls | every visit, filtered by status (Active by default: Expected + Waiting + Berthed; or one status, Departed, All) with counts, plus a search by vessel, call no., agent or berth; the filter is kept in the URL (`?status=waiting&q=godavari`). **Allocate berth** button for calls with no berth | `allocate_berth()` |
 | Customs | uncleared filings, riskiest first; **Clear** with a duty amount | `v_pending_customs`, `clear_customs()` |
 | Ask the Database | plain-English question -> generated SQL + results | `/api/ask` (local LLM, read-only `nl_assistant`) |
 | Upload B/L | upload a Bill of Lading PDF, review the extracted fields and HS suggestion, confirm to insert. `/upload?sample=<file>` runs a sample directly (demo link) | `/api/documents/*` |
