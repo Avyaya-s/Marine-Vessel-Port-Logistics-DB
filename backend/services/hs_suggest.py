@@ -22,14 +22,25 @@ _codes: list[dict] | None = None
 _vectors: list[list[float]] | None = None
 
 
-def _load():
-    global _codes, _vectors
+def _load_codes() -> list[dict]:
+    global _codes
     if _codes is None:
         with open(HS_FILE, encoding="utf-8") as f:
             _codes = list(csv.DictReader(f))
+    return _codes
+
+
+def _load():
+    """Codes and their embeddings.  The embeddings are cached only once Ollama
+    has returned them: if Ollama is not up yet (e.g. it starts after the
+    backend), the call fails and is simply retried on the next request,
+    instead of leaving a half-loaded cache that breaks every later upload."""
+    global _vectors
+    codes = _load_codes()
+    if _vectors is None:
         # nomic-embed-text expects task prefixes: documents vs queries
-        _vectors = embed([f'search_document: {c["description"]}' for c in _codes])
-    return _codes, _vectors
+        _vectors = embed([f'search_document: {c["description"]}' for c in codes])
+    return codes, _vectors
 
 
 def _cosine(a, b):
@@ -50,6 +61,6 @@ def suggest(description: str, k: int = 3) -> list[dict]:
 
 def describe(hs_code: str) -> str | None:
     """Reference description for a code's 6-digit heading, if it is in the list."""
-    codes, _ = _load()
+    codes = _load_codes()          # needs only the list, not the embeddings
     six = (hs_code or "")[:6]
     return next((c["description"] for c in codes if c["hs_code"] == six), None)
