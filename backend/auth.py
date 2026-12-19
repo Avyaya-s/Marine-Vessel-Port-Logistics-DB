@@ -1,6 +1,7 @@
 """Login and role checks (application level; no database table).
 
-Users live in backend/users.json (git-ignored), created with manage_users.py:
+Users live in backend/users.json (git-ignored; hosted: the file named by
+USERS_FILE), created with manage_users.py:
     {"username": {"name": ..., "role": ..., "company_id": ..., "password_hash": ...}}
 
 Flow
@@ -26,11 +27,14 @@ from dotenv import load_dotenv
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-USERS_FILE = Path(__file__).parent / "users.json"
+load_dotenv()
+
+# Locally: backend/users.json.  Hosted: USERS_FILE points at the users file
+# stored as a secret file on the host (e.g. /etc/secrets/users.json), so the
+# hosted accounts never live in the repository.
+USERS_FILE = Path(os.environ.get("USERS_FILE") or Path(__file__).parent / "users.json")
 TOKEN_HOURS = 8
 ROLES = ("admin", "operations", "customs", "agent")
-
-load_dotenv()
 
 # Without JWT_SECRET in .env a random one is made at start-up: fine for
 # development, but every restart then logs everybody out.
