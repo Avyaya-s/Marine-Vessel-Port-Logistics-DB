@@ -1,18 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { authHeaders, get, post } from '../api.js'
+import { apiUrl, authHeaders, get, post, postForm } from '../api.js'
 import { Notice } from '../components.jsx'
 import { useFetch } from '../useFetch.js'
 
 const ICON = { ok: '✓', info: 'i', warning: '!', error: '✕' }
 
-// multipart upload (api.js only does JSON)
+// multipart upload (goes through api.js, so the hosted password check applies too)
 async function uploadPdf(file) {
   const form = new FormData()
   form.append('file', file)
-  const res = await fetch('/api/documents/extract', { method: 'POST', body: form, headers: authHeaders() })
-  const body = await res.json().catch(() => null)
-  if (!res.ok) throw new Error(typeof body?.detail === 'string' ? body.detail : `Upload failed (HTTP ${res.status})`)
-  return body
+  return postForm('/documents/extract', form)
 }
 
 function Checks({ checks }) {
@@ -166,7 +163,7 @@ export default function Upload() {
   }
 
   async function trySample(name) {
-    const blob = await (await fetch(`/api/documents/samples/${name}`, { headers: authHeaders() })).blob()
+    const blob = await (await fetch(apiUrl(`/documents/samples/${name}`), { headers: authHeaders() })).blob()
     run(new File([blob], name, { type: 'application/pdf' }))
   }
 

@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
+import security
 from auth import check_login, current_user, make_token
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -12,14 +13,49 @@ class LoginRequest(BaseModel):
 
 
 @router.post("/login")
-def login(body: LoginRequest):
-    user = check_login(body.username.strip(), body.password)
+def login(body: LoginRequest, request: Request):
+    username = body.username.strip()
+    # hosted only (no-ops locally): attempts per IP, then per-account lockout
+    security.limit_login_ip(request)
+    security.check_not_locked(username)
+    user = check_login(username, body.password)
     if not user:
+        security.record_failure(username)
         # same message for "no such user" and "wrong password": don't reveal which
         raise HTTPException(401, "Wrong username or password.")
+    security.record_success(username)
     return {"token": make_token(user), "user": user}
 
 
 @router.get("/me")
 def me(user: dict = Depends(current_user)):
     return user
+
+
+class StepUpRequest(BaseModel):
+    password: str
+
+
+@router.get("/config")
+def config():
+    """What the frontend should expect (no secrets): whether actions ask for
+    the password again, and whether the AI features are available."""
+    return {"step_up": security.STEP_UP, "ai_enabled": security.AI_ENABLED,
+            "step_up_minutes": security.STEP_UP_MINUTES}
+
+
+@router.post("/step-up")
+def step_up(body: StepUpRequest, request: Request, user: dict = Depends(current_user)):
+    """Re-enter the password before a data-changing action.  Returns a short-
+    lived step-up token; the browser sends it in the X-Step-Up header.
+    Wrong passwords here count towards the same lockout as the login."""
+    username = user["username"]
+    security.limit_login_ip(request)
+    security.check_not_locked(username)
+    if not check_login(username, body.password):
+        security.record_failure(username)
+        # 403, not 401: the login itself is still valid, only this password was wrong
+        raise HTTPException(403, "Wrong password.")
+    security.record_success(username)
+    token, exp = security.make_step_up_token(username)
+    return {"step_up_token": token, "expires_at": exp}

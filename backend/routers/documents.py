@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from auth import require
+from security import require_ai, require_ai_enabled, require_step_up
 from routers.port_calls import agent_company
 from services import documents, hs_suggest
 
@@ -17,7 +18,7 @@ SAMPLES = Path(__file__).resolve().parents[2] / "data" / "sample_docs"
 UPLOADERS = ("admin", "operations", "agent")
 
 
-@router.post("/extract")
+@router.post("/extract", dependencies=[Depends(require_ai)])
 async def extract(file: UploadFile = File(...), user: dict = Depends(require(*UPLOADERS))):
     """Upload a Bill of Lading PDF; returns the extracted fields and checks.
     Nothing is saved yet."""
@@ -32,10 +33,13 @@ async def extract(file: UploadFile = File(...), user: dict = Depends(require(*UP
         raise HTTPException(503, str(e)) from e
 
 
-@router.get("/hs-suggest")
+@router.get("/hs-suggest", dependencies=[Depends(require_ai_enabled)])
 def hs_suggestions(q: str, user: dict = Depends(require(*UPLOADERS))):
     """HS code suggestions for an edited cargo description."""
-    return hs_suggest.suggest(q)
+    try:
+        return hs_suggest.suggest(q)
+    except RuntimeError as e:                       # Ollama not reachable
+        raise HTTPException(503, str(e)) from e
 
 
 class ContainerIn(BaseModel):
@@ -57,7 +61,7 @@ class ShipmentIn(BaseModel):
     containers: list[ContainerIn] = []
 
 
-@router.post("/confirm")
+@router.post("/confirm", dependencies=[Depends(require_step_up)])
 def confirm(body: ShipmentIn, user: dict = Depends(require(*UPLOADERS))):
     """Insert the confirmed shipment (one transaction)."""
     try:

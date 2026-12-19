@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from auth import STAFF, require
+from security import require_ai
 from services import nl_query
 
 router = APIRouter(prefix="/api/ask", tags=["NL assistant"])
@@ -12,7 +13,7 @@ class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=500)
 
 
-@router.post("")
+@router.post("", dependencies=[Depends(require_ai)])
 async def ask(body: AskRequest, user: dict = Depends(require(*STAFF))):
     """Plain-English question -> SQL (local LLM) -> rows (read-only role).
     Port staff only: generated SQL can read every table, so it would bypass

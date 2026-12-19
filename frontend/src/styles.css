@@ -737,3 +737,9 @@ text.sk-faint { stroke: none; }
   .queue-main { grid-column: 1 / -1; }
   .stepper .step-time { display: none; }
 }
+
+/* ---------- "confirm your password" popup (hosted version only) ---------- */
+.stepup { width: min(400px, calc(100vw - 32px)); padding: 22px 24px; border: 1px solid var(--border); color: var(--text); }
+.stepup::backdrop { background: rgb(10 16 26 / 0.45); }
+.stepup-title { font-family: var(--font-display); font-weight: 500; font-size: 1.35rem; margin: 0 0 6px; }
+.stepup-actions { display: flex; justify-content: flex-end; gap: 8px; }
