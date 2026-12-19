@@ -244,6 +244,9 @@ tbody tr:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); 
 .notice p { margin-top: 3px; }
 .notice-ok    { background: var(--ok-bg);  color: var(--ok-text); }
 .notice-error { background: var(--err-bg); color: var(--err-text); }
+.notice-info  { background: var(--accent-soft); color: var(--text); border: 1px solid var(--border); }
+.notice-info .notice-icon { color: var(--accent); }
+.is-disabled { opacity: 0.5; pointer-events: none; }
 .notice-icon { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; flex-shrink: 0; border: 1.5px solid currentColor; }
 .notice-body { flex: 1; }
 .notice-close { background: transparent; color: inherit; font-size: 1.2rem; padding: 0 4px; }

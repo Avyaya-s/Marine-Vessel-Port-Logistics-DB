@@ -3,8 +3,18 @@
     .venv\\Scripts\\python manage_users.py demo
         creates the demo accounts below (overwrites users.json)
     .venv\\Scripts\\python manage_users.py add <username> <role> "<full name>" [company_id]
-        adds or replaces one user; asks for the password
+        adds or replaces one user; asks for the login password and the
+        action password
+    .venv\\Scripts\\python manage_users.py set-action <username>
+        sets or changes a user's action password
     .venv\\Scripts\\python manage_users.py list
+
+Two passwords per user:
+  login password    to sign in
+  action password   asked again before anything that changes data (and before
+                    the AI features) on the hosted version; must differ from
+                    the login password.  Not needed locally, where the app never
+                    asks for it.
 
 Roles: admin, operations, customs, agent.  Agents need the company_id of
 their agent company (see the company table: 1-3 in the sample data).
@@ -13,6 +23,8 @@ their agent company (see the company table: 1-3 in the sample data).
 import getpass
 import json
 import sys
+
+import bcrypt
 
 from auth import ROLES, USERS_FILE, hash_password, load_users
 
@@ -38,10 +50,27 @@ def user_entry(role, name, company_id, password):
             "password_hash": hash_password(password), "active": True}
 
 
+def ask_action_password(username: str, login_hash: str) -> str:
+    """Ask twice; refuse one equal to the login password."""
+    while True:
+        pw = getpass.getpass(f"Action password for {username} (different from the login password): ")
+        if len(pw) < 8:
+            print("  Use at least 8 characters.")
+            continue
+        if bcrypt.checkpw(pw.encode(), login_hash.encode()):
+            print("  That is the login password. Choose a different one.")
+            continue
+        if getpass.getpass("  Repeat it: ") != pw:
+            print("  The two entries differ. Try again.")
+            continue
+        return hash_password(pw)
+
+
 def main(args):
     if not args or args[0] == "list":
         for u, d in load_users().items():
-            print(f"{u:12} {d['role']:11} {d['name']}" + (f"  (company {d['company_id']})" if d.get("company_id") else ""))
+            print(f"{u:12} {d['role']:11} {d['name']}" + (f"  (company {d['company_id']})" if d.get("company_id") else "")
+                  + ("" if d.get("action_password_hash") else "  [no action password]"))
         return
     if args[0] == "demo":
         save({u: user_entry(r, n, c, p) for u, r, n, c, p in DEMO})
@@ -54,9 +83,19 @@ def main(args):
         company_id = int(rest[0]) if rest else None
         password = getpass.getpass(f"Password for {username}: ")
         users = load_users()
-        users[username] = user_entry(role, name, company_id, password)
+        entry = user_entry(role, name, company_id, password)
+        entry["action_password_hash"] = ask_action_password(username, entry["password_hash"])
+        users[username] = entry
         save(users)
         print(f"Saved {username} ({role}).")
+        return
+    if args[0] == "set-action" and len(args) == 2:
+        users = load_users()
+        if args[1] not in users:
+            sys.exit(f"No user {args[1]!r}.")
+        users[args[1]]["action_password_hash"] = ask_action_password(args[1], users[args[1]]["password_hash"])
+        save(users)
+        print(f"Action password set for {args[1]}.")
         return
     print(__doc__)
 

@@ -60,12 +60,12 @@ HIDE_DB_ERRORS = _flag("HIDE_DB_ERRORS", IS_PROD)
 # the language model runs on a local GPU (Ollama); free hosting has none
 AI_ENABLED = _flag("AI_ENABLED", not IS_PROD)
 
-LOGIN_MAX_FAILURES = _int("LOGIN_MAX_FAILURES", 5)        # wrong passwords before a lockout
-LOGIN_LOCK_MINUTES = _int("LOGIN_LOCK_MINUTES", 15)       # how long the account stays locked
-LOGIN_PER_IP_PER_MIN = _int("LOGIN_PER_IP_PER_MIN", 10)   # login attempts per IP per minute
-AI_PER_USER_PER_MIN = _int("AI_PER_USER_PER_MIN", 6)      # AI calls per user per minute
-AI_PER_USER_PER_DAY = _int("AI_PER_USER_PER_DAY", 200)    # same, per user per day
-API_PER_IP_PER_MIN = _int("API_PER_IP_PER_MIN", 300)      # every other request, per IP per minute
+LOGIN_MAX_FAILURES = _int("LOGIN_MAX_FAILURES", 2)        # wrong passwords before a lockout
+LOGIN_LOCK_MINUTES = _int("LOGIN_LOCK_MINUTES", 15)       # how long the account (or its actions) stays locked
+LOGIN_PER_IP_PER_MIN = _int("LOGIN_PER_IP_PER_MIN", 5)    # login / action-password attempts per IP per minute
+AI_PER_USER_PER_MIN = _int("AI_PER_USER_PER_MIN", 3)      # AI calls per user per minute
+AI_PER_USER_PER_DAY = _int("AI_PER_USER_PER_DAY", 30)     # same, per user per day
+API_PER_IP_PER_MIN = _int("API_PER_IP_PER_MIN", 120)      # every other request, per IP per minute
 STEP_UP_MINUTES = _int("STEP_UP_MINUTES", 10)             # how long a password re-confirmation lasts
 
 _lock = threading.Lock()
@@ -111,26 +111,34 @@ def limit_login_ip(request: Request):
         _reject(wait, f"Too many login attempts. Please wait {wait} s and try again.")
 
 
-# ---------------------------------------------------------------- login lockout
-_failures: dict[str, list[float]] = defaultdict(list)    # username -> times of recent wrong passwords
+# ---------------------------------------------------------------- lockout
+# Two separate counters per user:
+#   "login:<user>"   wrong login passwords   -> the account cannot sign in
+#   "action:<user>"  wrong action passwords  -> the user can still sign in and
+#                                               look, but cannot change data
+_failures: dict[str, list[float]] = defaultdict(list)    # key -> times of recent wrong passwords
 _locked_until: dict[str, float] = {}
 
+_LOCK_TEXT = {
+    "login": "Too many wrong passwords. This account is locked for {m} more minute(s).",
+    "action": "Too many wrong action passwords. Changes are locked for this account for {m} more minute(s).",
+}
 
-def check_not_locked(username: str):
+
+def check_not_locked(username: str, kind: str = "login"):
     if not LOGIN_LOCKOUT:
         return
     with _lock:
-        until = _locked_until.get(username.lower(), 0)
+        until = _locked_until.get(f"{kind}:{username.lower()}", 0)
     left = int(until - time.monotonic())
     if left > 0:
-        minutes = (left + 59) // 60
-        _reject(left, f"Too many failed attempts. This account is locked for {minutes} more minute(s).")
+        _reject(left, _LOCK_TEXT[kind].format(m=(left + 59) // 60))
 
 
-def record_failure(username: str):
+def record_failure(username: str, kind: str = "login"):
     if not LOGIN_LOCKOUT:
         return
-    key, now = username.lower(), time.monotonic()
+    key, now = f"{kind}:{username.lower()}", time.monotonic()
     window = LOGIN_LOCK_MINUTES * 60
     with _lock:
         recent = [t for t in _failures[key] if now - t < window] + [now]
@@ -140,14 +148,16 @@ def record_failure(username: str):
             _failures[key] = []
 
 
-def record_success(username: str):
+def record_success(username: str, kind: str = "login"):
+    key = f"{kind}:{username.lower()}"
     with _lock:
-        _failures.pop(username.lower(), None)
-        _locked_until.pop(username.lower(), None)
+        _failures.pop(key, None)
+        _locked_until.pop(key, None)
 
 
 # ---------------------------------------------------------------- step-up (re-enter password)
-# After the user re-enters their password, the server hands out a short-lived
+# After the user enters their ACTION password (a second password, different
+# from the login password; see manage_users.py), the server hands out a short-lived
 # "step-up" token.  The browser sends it in the X-Step-Up header; endpoints
 # that change data (or run the language model) require it.  A stolen login
 # token alone is then not enough to change anything.

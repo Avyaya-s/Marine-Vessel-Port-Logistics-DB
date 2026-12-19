@@ -3,7 +3,9 @@
 // Before an action that changes data (allocate a berth, record an
 // inspection, clear customs, save an uploaded shipment ...) or runs the
 // language model, the hosted backend answers 428 until the password has been
-// re-entered.  api.js then calls the handler registered here, which opens this
+// confirmed with the user's ACTION password: a second password, different
+// from the login password (set with backend/manage_users.py).  api.js then
+// calls the handler registered here, which opens this
 // popup and resolves with a short-lived step-up token; api.js repeats the
 // action with it.  Locally the backend never asks, so the popup never shows.
 
@@ -66,13 +68,13 @@ export default function StepUpDialog() {
         <div>
           <h2 id="stepup-title" className="stepup-title">Confirm it’s you</h2>
           <p className="muted small">
-            This action changes port data or uses the AI assistant. Re-enter the password
-            for <strong>{user?.username}</strong> to continue. You won’t be asked again for a few minutes.
+            This action changes port data. Enter the <strong>action password</strong> for{' '}
+            <strong>{user?.username}</strong> (not your login password). You won’t be asked again for a few minutes.
           </p>
         </div>
-        <label className="field"><span>Password</span>
+        <label className="field"><span>Action password</span>
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-                 autoComplete="current-password" autoFocus required />
+                 autoComplete="off" autoFocus required />
         </label>
         {error && <p className="login-error" role="alert">{error}</p>}
         <div className="stepup-actions">

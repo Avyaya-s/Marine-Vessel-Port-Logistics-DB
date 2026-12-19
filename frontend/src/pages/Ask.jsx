@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { post } from '../api.js'
+import { LocalOnlyNotice } from '../components.jsx'
 import { fmtTime } from '../format.js'
 import { useFetch } from '../useFetch.js'
 
@@ -69,13 +70,15 @@ function Answer({ a }) {
 
 export default function Ask() {
   const info = useFetch('/ask/info')
+  const cfg = useFetch('/auth/config')
+  const aiOff = cfg.data?.ai_enabled === false     // hosted version: shown, but not usable
   const [question, setQuestion] = useState('')
   const [busy, setBusy] = useState(false)
   const [answers, setAnswers] = useState([])     // newest first, this session only
 
   async function ask(q) {
     const text = (q ?? question).trim()
-    if (text.length < 3 || busy) return
+    if (text.length < 3 || busy || aiOff) return
     setQuestion(text)
     setBusy(true)
     try {
@@ -101,16 +104,18 @@ export default function Ask() {
           </div>
         </div>
 
+        {aiOff && <LocalOnlyNotice what="Ask the Database" />}
+
         <form className="ask-form" onSubmit={(e) => { e.preventDefault(); ask() }}>
           <input className="ask-input" value={question} onChange={(e) => setQuestion(e.target.value)}
                  placeholder="e.g. Which ships waited more than 3 hours at anchorage?" maxLength={500}
-                 aria-label="Your question" disabled={busy} />
-          <button type="submit" disabled={busy || question.trim().length < 3}>{busy ? 'Thinking…' : 'Ask'}</button>
+                 aria-label="Your question" disabled={busy || aiOff} />
+          <button type="submit" disabled={busy || aiOff || question.trim().length < 3}>{busy ? 'Thinking…' : 'Ask'}</button>
         </form>
 
         <div className="chips">
           {EXAMPLES.map((q) => (
-            <button key={q} className="chip" onClick={() => ask(q)} disabled={busy}>{q}</button>
+            <button key={q} className="chip" onClick={() => ask(q)} disabled={busy || aiOff}>{q}</button>
           ))}
         </div>
 

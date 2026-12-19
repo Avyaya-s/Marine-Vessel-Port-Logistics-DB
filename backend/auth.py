@@ -63,6 +63,21 @@ def check_login(username: str, password: str) -> dict | None:
             "company_id": user.get("company_id")}
 
 
+def has_action_password(username: str) -> bool:
+    return bool(load_users().get(username, {}).get("action_password_hash"))
+
+
+def check_action_password(username: str, password: str) -> bool:
+    """The second password, asked again before data-changing actions on the
+    hosted version (step-up).  Deliberately different from the login
+    password: someone who saw or guessed the login password still cannot
+    change data."""
+    stored = load_users().get(username, {}).get("action_password_hash")
+    if not stored:
+        return False
+    return bcrypt.checkpw(password.encode(), stored.encode())
+
+
 def make_token(user: dict) -> str:
     claims = {**user, "sub": user["username"], "exp": int(time.time()) + TOKEN_HOURS * 3600}
     return jwt.encode(claims, JWT_SECRET, algorithm="HS256")
