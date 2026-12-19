@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from auth import STAFF, require
+from security import require_step_up
 from db import fetch_all, fetch_one
 
 router = APIRouter(prefix="/api/customs", tags=["customs"])
@@ -61,7 +62,7 @@ def filing_detail(filing_no: str, user: dict = Depends(require(*STAFF))):
     return detail
 
 
-@router.post("/{filing_no}/inspections")
+@router.post("/{filing_no}/inspections", dependencies=[Depends(require_step_up)])
 def record_inspection(filing_no: str, body: InspectionRequest, user: dict = Depends(require("admin", "customs"))):
     """Record an inspection (record_inspection() procedure: numbers it, inserts it
     and updates the filing status in one transaction).  The officer's name comes
@@ -71,7 +72,7 @@ def record_inspection(filing_no: str, body: InspectionRequest, user: dict = Depe
     return {"filing_no": filing_no, "inspection_no": row["o_inspection_no"], "filing_status": row["o_filing_status"]}
 
 
-@router.post("/{filing_no}/clear")
+@router.post("/{filing_no}/clear", dependencies=[Depends(require_step_up)])
 def clear_customs(filing_no: str, body: ClearRequest, user: dict = Depends(require("admin", "customs"))):
     """Run the clear_customs() transaction.  All-or-nothing: on any error the
     database rolls everything back and the error message is returned (400)."""

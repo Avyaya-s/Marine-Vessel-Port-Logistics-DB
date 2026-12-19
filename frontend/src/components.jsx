@@ -43,6 +43,24 @@ export function Notice({ notice, onClose }) {
   )
 }
 
+// Hosted version only: an AI feature is shown, but runs only in the local
+// version (it needs the language model on the project's own GPU).
+export function LocalOnlyNotice({ what }) {
+  return (
+    <div className="notice notice-info" role="note">
+      <span className="notice-icon" aria-hidden="true">i</span>
+      <div className="notice-body">
+        <strong>Available in the local version</strong>
+        <p>
+          {what} runs a language model (qwen2.5:7b) on the project’s own GPU, which this online
+          version does not have. Everything else here works normally. To use this feature, open
+          the local version of the project, where it is fully working.
+        </p>
+      </div>
+    </div>
+  )
+}
+
 // Wraps a page section: shows loading / error states consistently.
 export function Section({ title, subtitle, loading, error, children, actions }) {
   return (

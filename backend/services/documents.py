@@ -19,7 +19,7 @@ import time
 import pdfplumber
 from psycopg import Error as PgError
 
-from db import pool
+from db import db_error_message, pool
 from services import hs_suggest
 from services.llm import chat
 
@@ -310,6 +310,6 @@ def confirm(s: dict, agent_company: int | None = None) -> dict:
                 conn.execute("INSERT INTO shipment_container (shipment_no, container_no, seal_no) VALUES (%s, %s, %s)",
                              (s["shipment_no"], c["container_no"], c["seal_no"] or None))
     except PgError as e:
-        raise ValueError(e.diag.message_primary or str(e)) from e
+        raise ValueError(db_error_message(e)) from e
     return {"shipment_no": s["shipment_no"], "containers": len(s["containers"]),
             "shipper_id": shipper_id, "consignee_id": consignee_id}

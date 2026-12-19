@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from auth import ANY, require
+from security import require_step_up
 from db import fetch_all, fetch_one, pool
 from services.geofence import mark_arrived
 
@@ -49,7 +50,7 @@ def status_summary(user: dict = Depends(require(*ANY))):
     return counts
 
 
-@router.post("/{call_id}/allocate")
+@router.post("/{call_id}/allocate", dependencies=[Depends(require_step_up)])
 def allocate_berth(call_id: int, user: dict = Depends(require("admin", "operations"))):
     """Run the allocate_berth() stored procedure for one call (port staff only)."""
     row = fetch_one("CALL allocate_berth(%s)", (call_id,))
@@ -61,7 +62,7 @@ class _ArrivalBody(BaseModel):
     ata: Optional[datetime] = None
 
 
-@router.post("/{call_id}/set-arrived")
+@router.post("/{call_id}/set-arrived", dependencies=[Depends(require_step_up)])
 def set_arrived(
     call_id: int,
     body: _ArrivalBody = _ArrivalBody(),

@@ -1,18 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { authHeaders, get, post } from '../api.js'
-import { Notice } from '../components.jsx'
+import { apiUrl, authHeaders, get, post, postForm } from '../api.js'
+import { LocalOnlyNotice, Notice } from '../components.jsx'
 import { useFetch } from '../useFetch.js'
 
 const ICON = { ok: '✓', info: 'i', warning: '!', error: '✕' }
 
-// multipart upload (api.js only does JSON)
+// multipart upload (goes through api.js, so the hosted password check applies too)
 async function uploadPdf(file) {
   const form = new FormData()
   form.append('file', file)
-  const res = await fetch('/api/documents/extract', { method: 'POST', body: form, headers: authHeaders() })
-  const body = await res.json().catch(() => null)
-  if (!res.ok) throw new Error(typeof body?.detail === 'string' ? body.detail : `Upload failed (HTTP ${res.status})`)
-  return body
+  return postForm('/documents/extract', form)
 }
 
 function Checks({ checks }) {
@@ -145,6 +142,8 @@ function ReviewForm({ result, onSaved }) {
 
 export default function Upload() {
   const samples = useFetch('/documents/samples')
+  const cfg = useFetch('/auth/config')
+  const aiOff = cfg.data?.ai_enabled === false     // hosted version: shown, but not usable
   const fileInput = useRef(null)
   const [busy, setBusy] = useState(null)        // file name being read
   const [error, setError] = useState(null)
@@ -153,7 +152,7 @@ export default function Upload() {
   const [version, setVersion] = useState(0)     // remount the form for each new document
 
   async function run(file) {
-    if (!file) return
+    if (!file || aiOff) return
     setBusy(file.name); setError(null); setResult(null)
     try {
       setResult(await uploadPdf(file))
@@ -166,7 +165,7 @@ export default function Upload() {
   }
 
   async function trySample(name) {
-    const blob = await (await fetch(`/api/documents/samples/${name}`, { headers: authHeaders() })).blob()
+    const blob = await (await fetch(apiUrl(`/documents/samples/${name}`), { headers: authHeaders() })).blob()
     run(new File([blob], name, { type: 'application/pdf' }))
   }
 
@@ -195,12 +194,14 @@ export default function Upload() {
           </div>
         </div>
 
-        <div className={`dropzone${drag ? ' drag' : ''}`}
+        {aiOff && <LocalOnlyNotice what="Reading a Bill of Lading" />}
+
+        <div className={`dropzone${drag ? ' drag' : ''}${aiOff ? ' is-disabled' : ''}`} aria-disabled={aiOff}
              onDragOver={(e) => { e.preventDefault(); setDrag(true) }}
              onDragLeave={() => setDrag(false)}
              onDrop={(e) => { e.preventDefault(); setDrag(false); run(e.dataTransfer.files[0]) }}
              onClick={() => fileInput.current?.click()}
-             role="button" tabIndex={0}
+             role="button" tabIndex={aiOff ? -1 : 0}
              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && fileInput.current?.click()}>
           <input ref={fileInput} type="file" accept="application/pdf,.pdf" hidden
                  onChange={(e) => { run(e.target.files[0]); e.target.value = '' }} />
@@ -212,7 +213,7 @@ export default function Upload() {
           <div className="samples">
             <span className="muted small">Or try a sample:</span>
             {samples.data.map((s) => (
-              <button key={s} className="chip" onClick={() => trySample(s)} disabled={!!busy}>{s.replace('.pdf', '')}</button>
+              <button key={s} className="chip" onClick={() => trySample(s)} disabled={!!busy || aiOff}>{s.replace('.pdf', '')}</button>
             ))}
           </div>
         )}

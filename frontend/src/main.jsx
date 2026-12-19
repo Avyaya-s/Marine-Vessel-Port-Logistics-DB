@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App.jsx'
 import { AuthProvider } from './auth.jsx'
+import StepUpDialog from './stepup.jsx'
 // self-hosted fonts (latin only), so the demo works without internet
 import '@fontsource/newsreader/latin-400.css'
 import '@fontsource/newsreader/latin-400-italic.css'
@@ -19,6 +20,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <AuthProvider>
         <App />
+        <StepUpDialog />
       </AuthProvider>
     </BrowserRouter>
   </React.StrictMode>,

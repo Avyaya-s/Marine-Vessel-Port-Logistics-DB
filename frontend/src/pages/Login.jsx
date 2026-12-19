@@ -4,8 +4,9 @@ import { ROLE_LABEL, useAuth } from '../auth.jsx'
 import { Mark } from '../icons.jsx'
 
 // Demo accounts (created by backend/manage_users.py demo).  Development only:
-// a real deployment would not list accounts on the login page.
-const DEMO = [
+// in a production build (npm run build) import.meta.env.DEV is false, so the
+// list is empty and the passwords are not even included in the bundle.
+const DEMO = !import.meta.env.DEV ? [] : [
   ['admin', 'admin123', 'admin'],
   ['ops', 'ops123', 'operations'],
   ['customs', 'customs123', 'customs'],
@@ -56,6 +57,7 @@ export default function Login() {
             <button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
           </form>
 
+          {DEMO.length > 0 && (
           <div className="demo-accounts">
             <div className="demo-head">Demo accounts · dev only · click to fill</div>
             {DEMO.map(([u, p, role]) => (
@@ -64,6 +66,7 @@ export default function Login() {
               </button>
             ))}
           </div>
+          )}
         </div>
       </div>
     </div>
