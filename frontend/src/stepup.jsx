@@ -6,8 +6,8 @@
 // confirmed with the user's ACTION password: a second password, different
 // from the login password (set with backend/manage_users.py).  api.js then
 // calls the handler registered here, which opens this
-// popup and resolves with a short-lived step-up token; api.js repeats the
-// action with it.  Locally the backend never asks, so the popup never shows.
+// popup and resolves with a single-use step-up token; api.js repeats the
+// action with it once, so every action asks again.  Locally the backend never asks, so the popup never shows.
 
 import { useEffect, useRef, useState } from 'react'
 import { confirmPassword, setStepUpHandler } from './api.js'
@@ -69,7 +69,7 @@ export default function StepUpDialog() {
           <h2 id="stepup-title" className="stepup-title">Confirm it’s you</h2>
           <p className="muted small">
             This action changes port data. Enter the <strong>action password</strong> for{' '}
-            <strong>{user?.username}</strong> (not your login password). You won’t be asked again for a few minutes.
+            <strong>{user?.username}</strong> (not your login password). It is asked for every change.
           </p>
         </div>
         <label className="field"><span>Action password</span>

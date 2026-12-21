@@ -41,14 +41,14 @@ def config():
     """What the frontend should expect (no secrets): whether actions ask for
     the password again, and whether the AI features are available."""
     return {"step_up": security.STEP_UP, "ai_enabled": security.AI_ENABLED,
-            "step_up_minutes": security.STEP_UP_MINUTES}
+            "step_up_per_action": True}
 
 
 @router.post("/step-up")
 def step_up(body: StepUpRequest, request: Request, user: dict = Depends(current_user)):
     """Enter the ACTION password (not the login password) before a data-
-    changing action.  Returns a short-lived step-up token; the browser sends
-    it in the X-Step-Up header.  Wrong action passwords have their own
+    changing action.  Returns a single-use step-up token for that one action;
+    the browser sends it in the X-Step-Up header.  Wrong action passwords have their own
     lockout: the user can still sign in and look, but not change anything."""
     username = user["username"]
     security.limit_login_ip(request)

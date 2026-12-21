@@ -21,6 +21,7 @@ need a shared store (e.g. Redis) instead.
 import os
 import threading
 import time
+import uuid
 from collections import defaultdict, deque
 
 import jwt
@@ -66,7 +67,7 @@ LOGIN_PER_IP_PER_MIN = _int("LOGIN_PER_IP_PER_MIN", 5)    # login / action-passw
 AI_PER_USER_PER_MIN = _int("AI_PER_USER_PER_MIN", 3)      # AI calls per user per minute
 AI_PER_USER_PER_DAY = _int("AI_PER_USER_PER_DAY", 30)     # same, per user per day
 API_PER_IP_PER_MIN = _int("API_PER_IP_PER_MIN", 120)      # every other request, per IP per minute
-STEP_UP_MINUTES = _int("STEP_UP_MINUTES", 10)             # how long a password re-confirmation lasts
+STEP_UP_SECONDS = _int("STEP_UP_SECONDS", 120)           # an unused action confirmation expires after this
 
 _lock = threading.Lock()
 
@@ -161,14 +162,34 @@ def record_success(username: str, kind: str = "login"):
 # "step-up" token.  The browser sends it in the X-Step-Up header; endpoints
 # that change data (or run the language model) require it.  A stolen login
 # token alone is then not enough to change anything.
+#
+# One confirmation = one action: every token carries a unique id (jti) and
+# the server refuses an id it has already accepted, so the next action asks
+# for the action password again.  An unused token also expires after
+# STEP_UP_SECONDS.
 STEP_UP_HEADER = "X-Step-Up"
 STEP_UP_REQUIRED = "step_up_required"     # detail code the frontend reacts to
 
 
+_used_step_ups: dict[str, int] = {}       # jti -> expiry (epoch s) of tokens already spent
+
+
 def make_step_up_token(username: str) -> tuple[str, int]:
-    exp = int(time.time()) + STEP_UP_MINUTES * 60
-    token = jwt.encode({"sub": username, "typ": "step_up", "exp": exp}, JWT_SECRET, algorithm="HS256")
-    return token, exp
+    exp = int(time.time()) + STEP_UP_SECONDS
+    claims = {"sub": username, "typ": "step_up", "exp": exp, "jti": uuid.uuid4().hex}
+    return jwt.encode(claims, JWT_SECRET, algorithm="HS256"), exp
+
+
+def _spend(jti: str, exp: int) -> bool:
+    """Mark a step-up token as used; False if it was used before."""
+    now = int(time.time())
+    with _lock:
+        for k in [k for k, e in _used_step_ups.items() if e < now]:   # forget expired ids
+            del _used_step_ups[k]
+        if jti in _used_step_ups:
+            return False
+        _used_step_ups[jti] = exp
+        return True
 
 
 def _step_up_ok(request: Request, username: str) -> bool:
@@ -180,7 +201,9 @@ def _step_up_ok(request: Request, username: str) -> bool:
     except jwt.InvalidTokenError:          # includes expired
         return False
     # typ stops a normal login token being passed off as a step-up token
-    return claims.get("typ") == "step_up" and claims.get("sub") == username
+    if claims.get("typ") != "step_up" or claims.get("sub") != username or not claims.get("jti"):
+        return False
+    return _spend(claims["jti"], claims["exp"])          # single use
 
 
 def require_step_up(request: Request, user: dict = Depends(current_user)):
@@ -191,20 +214,20 @@ def require_step_up(request: Request, user: dict = Depends(current_user)):
 
 # ---------------------------------------------------------------- AI endpoints
 def require_ai_enabled(request: Request, user: dict = Depends(current_user)):
-    """AI switched on and password re-confirmed (when step-up is on).  Used
-    alone for HS suggestions: a cheap embedding lookup that the upload form
-    calls on every edit, so it has no per-minute quota."""
+    """AI switched on.  Used alone for HS suggestions: a read-only embedding
+    lookup that the upload form calls on every edit, so it asks for no action
+    password and has no per-minute quota."""
     if not AI_ENABLED:
         raise HTTPException(503, "AI features (questions, document reading, HS suggestions) are switched off "
                                  "on the hosted version: they need the local language model. "
                                  "They are shown in the local demo.")
-    require_step_up(request, user)
 
 
 def require_ai(request: Request, user: dict = Depends(current_user)):
     """Dependency for endpoints that run the chat model (Ask, B/L extraction):
-    everything require_ai_enabled checks, plus per-user limits."""
+    AI switched on, action password confirmed, plus per-user limits."""
     require_ai_enabled(request, user)
+    require_step_up(request, user)
     if RATE_LIMITS:
         name = user["username"]
         wait = too_many(f"ai-min:{name}", AI_PER_USER_PER_MIN, 60)

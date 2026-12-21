@@ -8,18 +8,14 @@ const BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 export const apiUrl = (path) => `${BASE}/api${path}`
 
 let token = null
-let stepUpToken = null                      // short-lived: proves the password was re-entered
 let onUnauthorized = () => {}
 let onStepUp = null                         // opens the password popup; resolves with a step-up token
 
-export function setToken(t) { token = t; stepUpToken = null }
+export function setToken(t) { token = t }
 export function setUnauthorizedHandler(fn) { onUnauthorized = fn }
 export function setStepUpHandler(fn) { onStepUp = fn }
 export function authHeaders() {
-  return {
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...(stepUpToken ? { 'X-Step-Up': stepUpToken } : {}),
-  }
+  return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
 async function send(path, options) {
@@ -34,11 +30,13 @@ async function send(path, options) {
 async function request(path, options = {}) {
   let { res, body } = await send(path, options)
 
-  // 428: the hosted version wants the password again before this action.
+  // 428: the hosted version wants the action password before this action.
   // Ask for it, then repeat the same request once with the step-up token.
+  // The token is single-use (the server refuses it a second time), so it is
+  // only attached to this one retry and then forgotten: every action asks again.
   if (res.status === 428 && body?.detail === 'step_up_required' && onStepUp) {
-    stepUpToken = await onStepUp()          // throws if the user cancels
-    ;({ res, body } = await send(path, options))
+    const stepUpToken = await onStepUp()    // throws if the user cancels
+    ;({ res, body } = await send(path, { ...options, headers: { ...options.headers, 'X-Step-Up': stepUpToken } }))
   }
 
   if (!res.ok) {
@@ -62,8 +60,8 @@ export const post = (path, data) =>
   request(path, { method: 'POST', body: data === undefined ? undefined : JSON.stringify(data) })
 export const postForm = (path, form) => request(path, { method: 'POST', body: form })
 
-// The popup calls this with the typed password; the token is kept in memory
-// only (gone on reload) and expires on the server after a few minutes.
+// The popup calls this with the typed action password; the token it returns
+// is good for exactly one action.
 export async function confirmPassword(password) {
   const { res, body } = await send('/auth/step-up', { method: 'POST', body: JSON.stringify({ password }) })
   if (!res.ok) throw new Error(typeof body?.detail === 'string' ? body.detail : `Request failed (HTTP ${res.status})`)
